@@ -1,0 +1,136 @@
+# Environnement de DÉVELOPPEMENT. Démarrage : `make up` (ou `./scripts/dev.ps1 up`).
+# Tous les ports sont liés à 127.0.0.1 : rien n'est exposé sur le réseau local.
+# Les secrets viennent du fichier .env (copie de .env.example), jamais de ce fichier.
+
+name: essivivi
+
+x-securite: &securite
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+x-backend: &backend
+  <<: *securite
+  build:
+    context: ./backend
+    dockerfile: ../infra/docker/backend.Dockerfile
+    target: dev
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    EMAIL_URL: smtp://mailpit:1025
+    S3_ENDPOINT_URL: http://s3:8333
+    OSRM_URL: ${OSRM_URL:-http://osrm:5000}
+  volumes:
+    - ./backend:/app:ro
+  cap_drop: [ALL]
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  postgres:
+    <<: *securite
+    image: postgres:18.7-alpine3.25
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER requis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB requis}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports: ["127.0.0.1:5433:5432"]  # 5433 : évite le conflit avec un PostgreSQL local
+    volumes: [postgres-data:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    <<: *securite
+    image: redis:8.6.10-alpine3.23
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD requis}", "--appendonly", "yes"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Stockage objet compatible S3 (pièces jointes). Voir docs/adr/0005-stockage-objet.md.
+  s3:
+    <<: *securite
+    image: chrislusf/seaweedfs:4.59
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        cat > /tmp/s3.json <<JSON
+        {"identities":[{"name":"essivivi","credentials":[{"accessKey":"$${S3_ACCESS_KEY}","secretKey":"$${S3_SECRET_KEY}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+        JSON
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -master.volumeSizeLimitMB=1024
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY requis}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY requis}
+    ports: ["127.0.0.1:8333:8333"]
+    volumes: [s3-data:/data]
+
+  mailpit:
+    <<: *securite
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"  # interface Web des e-mails de dev
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+
+  backend:
+    <<: *backend
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=2"]
+
+  beat:
+    <<: *backend
+    command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+
+  frontend:
+    <<: *securite
+    build:
+      context: ./frontend
+      dockerfile: ../infra/docker/frontend.Dockerfile
+      target: dev
+    env_file: .env
+    environment:
+      API_INTERNAL_URL: http://backend:8000
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    cap_drop: [ALL]
+    depends_on:
+      backend: { condition: service_healthy }
+
+  # Optionnel : distance routière (RG17). Préparer les données avec
+  # `make osrm-prepare`, puis `docker compose --profile osrm up -d osrm`.
+  osrm:
+    <<: *securite
+    image: ghcr.io/project-osrm/osrm-backend:v26.4.0
+    profiles: [osrm]
+    command: ["osrm-routed", "--algorithm", "mld", "/data/togo-latest.osrm"]
+    volumes: ["./infra/osrm/data:/data:ro"]
+    ports: ["127.0.0.1:5000:5000"]
+
+volumes:
+  postgres-data:
+  redis-data:
+  s3-data:
