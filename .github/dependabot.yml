@@ -1,0 +1,37 @@
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule: { interval: weekly, day: monday }
+    groups:
+      dev-tools:
+        dependency-type: development
+    open-pull-requests-limit: 10
+    ignore:
+      # Rester sur la LTS Django (5.2) jusqu'à la prochaine LTS (6.2, avril 2027).
+      - dependency-name: django
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: django-stubs
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: djangorestframework-stubs  # 3.17+ exige django-stubs 6.x
+        update-types: [version-update:semver-major, version-update:semver-minor]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly, day: monday }
+    groups:
+      dev-tools:
+        dependency-type: development
+    open-pull-requests-limit: 10
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+
+  - package-ecosystem: docker
+    directories: [/infra/docker]
+    schedule: { interval: weekly, day: monday }
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly, day: monday }

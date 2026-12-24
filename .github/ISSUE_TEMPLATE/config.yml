@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Signaler une vulnérabilité
+    url: https://github.com/OWNER/essivivi-web/security/advisories/new
+    about: Ne publiez JAMAIS une faille dans une issue. Suivez SECURITY.md.

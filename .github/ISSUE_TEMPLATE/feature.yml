@@ -1,0 +1,19 @@
+name: Évolution
+description: Proposer une fonctionnalité ou une modification de règle métier.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Besoin
+      description: Quel problème métier cela résout-il ? Pour quel rôle ?
+    validations: { required: true }
+  - type: textarea
+    id: proposition
+    attributes:
+      label: Proposition
+  - type: input
+    id: regles
+    attributes:
+      label: Règles métier concernées
+      placeholder: "RG09, RG10"
