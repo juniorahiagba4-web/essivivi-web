@@ -1,0 +1,112 @@
+[project]
+name = "essivivi-backend"
+version = "0.1.0"
+description = "API Django d'ESSIVIVI-Sarl (Web + mobile)"
+requires-python = ">=3.13,<3.14"
+# Dépendances directes épinglées ; le graphe complet est verrouillé dans uv.lock.
+dependencies = [
+    "django==5.2.20",
+    "djangorestframework==3.18.3",
+    "drf-spectacular==0.30.0",
+    "drf-spectacular-sidecar==2026.10.1",
+    "django-filter==26.2",
+    "django-environ==0.14.0",
+    "django-cors-headers==4.9.0",
+    "psycopg[binary]==3.3.11",
+    "argon2-cffi==25.1.0",
+    "structlog==26.1.0",
+    "celery==5.7.0",
+    "redis==8.2.1",
+    "channels==4.3.2",
+    "channels-redis==4.3.0",
+    "uvicorn[standard]==0.58.0",
+    "whitenoise==6.12.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.8",
+    "mypy==1.19.1",
+    "django-stubs[compatible-mypy]==5.2.9",
+    "djangorestframework-stubs==3.16.9",
+    "pytest==9.2.0",
+    "pytest-django==4.14.0",
+    "pytest-cov==7.1.0",
+    "factory-boy==3.3.3",
+    "hypothesis==6.177.3",
+    "freezegun==1.5.5",
+    "bandit==1.9.4",
+    "pip-audit==2.10.1",
+    "pre-commit==4.7.0",
+]
+
+[tool.uv]
+package = false
+
+# --------------------------------------------------------------------------- ruff
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+extend-exclude = ["**/migrations/*"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "N", "UP", "B", "A", "C4", "DTZ", "T20", "SIM", "RET",
+    "PTH", "ERA", "PL", "RUF", "S", "DJ", "PT", "TRY", "BLE", "LOG", "G",
+]
+ignore = [
+    "PLR0913",  # services métier : arguments nommés explicites
+    "TRY003",   # messages d'exception explicites acceptés
+    "RUF012",   # attributs de classe Django/DRF (Meta, fields)
+    "N818",     # exceptions nommées en français (ErreurMetier, StockInsuffisant…)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "PLR2004", "ARG"]
+"config/settings/*.py" = ["F405", "F403"]
+"manage.py" = ["PLC0415"]  # import différé standard de Django
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
+
+# --------------------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.13"
+strict = true
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+warn_unreachable = true
+exclude = ["/migrations/"]
+
+[[tool.mypy.overrides]]
+module = ["environ.*", "factory.*", "celery.*", "channels.*", "channels_redis.*"]
+ignore_missing_imports = true
+
+[tool.django-stubs]
+django_settings_module = "config.settings.test"
+
+# --------------------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+testpaths = ["apps", "tests"]
+addopts = "-ra --strict-markers --strict-config"
+markers = [
+    "concurrency: tests de concurrence réelle (transactions PostgreSQL)",
+]
+filterwarnings = ["error::RuntimeWarning"]
+
+# --------------------------------------------------------------------------- coverage
+[tool.coverage.run]
+branch = true
+source = ["apps", "config"]
+omit = ["*/migrations/*", "*/tests/*", "config/asgi.py", "config/wsgi.py", "manage.py"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
+skips = ["B101"]
