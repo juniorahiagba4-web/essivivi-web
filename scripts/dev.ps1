@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Équivalent Windows du Makefile. Usage : ./scripts/dev.ps1 <cible>
 .EXAMPLE

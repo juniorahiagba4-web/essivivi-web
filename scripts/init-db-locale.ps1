@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Crée le rôle et la base PostgreSQL de développement à partir de DATABASE_URL (.env).
 .DESCRIPTION
