@@ -31,7 +31,8 @@ END
 "@
 $fichier = New-TemporaryFile
 try {
-    Set-Content -Path $fichier -Value $sql -Encoding utf8
+    # UTF-8 SANS BOM : Windows PowerShell 5.1 ajoute un BOM avec -Encoding utf8, que psql rejette.
+    [IO.File]::WriteAllText($fichier, $sql, (New-Object Text.UTF8Encoding($false)))
     & $Psql -U $Superuser -h $Hote -p $Port -v ON_ERROR_STOP=1 -q -f $fichier
     if ($LASTEXITCODE -ne 0) { throw "Création du rôle impossible" }
     $existe = & $Psql -U $Superuser -h $Hote -p $Port -tAc "SELECT 1 FROM pg_database WHERE datname = '$Base'"
