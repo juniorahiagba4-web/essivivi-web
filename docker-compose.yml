@@ -31,7 +31,7 @@ x-backend: &backend
 services:
   postgres:
     <<: *securite
-    image: postgres:18.7-alpine3.25
+    image: postgres:19.0-alpine3.25
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER requis}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis}
