@@ -16,6 +16,6 @@ appliquée. Statuts : **validée** (par le porteur du projet, révisable),
 | Q8 | Auteur des actions automatiques | Utilisateur technique `systeme`, inactif, sans connexion possible. | validée 2026-12-24 |
 | Q9 | Longueur du code de confirmation (4 à 6) | 6 chiffres. | validée 2026-12-24 |
 | Q10 | Admin Django en production | Désactivé par défaut (`DJANGO_ADMIN_ENABLED=false`). | validée 2026-12-24 |
-| Q11 | MinIO en local : l'édition communautaire ne publie plus d'images Docker (dépôt `minio/minio` vide). | **SeaweedFS 4.59** (compatible S3, Apache 2.0, maintenu) à la place, via `django-storages` (S3). Le code ne dépend que de l'API S3 : changer de fournisseur ne touche que la config. Voir ADR 0005. | à valider |
-| Q12 | Node.js local 22.14 trop ancien (certaines dépendances exigent ≥ 22.18). | Cible **Node 26 LTS** (Active LTS) partout ; mise à jour du poste local demandée. | à valider |
-| Q13 | TypeScript 7 est sorti mais `typescript-eslint` ne le supporte pas encore. | **TypeScript 6.0.3** en attendant ; passage à TS 7 quand `typescript-eslint` le supporte. Voir ADR 0004. | à valider |
+| Q11 | MinIO en local : l'édition communautaire ne publie plus d'images Docker (dépôt `minio/minio` vide). | **SeaweedFS 4.59** (compatible S3, Apache 2.0, maintenu) à la place, via `django-storages` (S3). Le code ne dépend que de l'API S3 : changer de fournisseur ne touche que la config. Voir ADR 0005. | validée 2026-12-26 |
+| Q12 | Node.js local 22.14 trop ancien (certaines dépendances exigent ≥ 22.18). | Cible **Node 26 LTS** (Active LTS) partout ; mise à jour du poste local demandée. | validée 2026-12-26 |
+| Q13 | TypeScript 7 est sorti mais `typescript-eslint` ne le supporte pas encore. | **TypeScript 6.0.3** en attendant ; passage à TS 7 quand `typescript-eslint` le supporte. Voir ADR 0004. | validée 2026-12-26 |

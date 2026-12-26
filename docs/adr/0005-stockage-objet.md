@@ -1,6 +1,6 @@
 # ADR 0005 — Stockage objet compatible S3 : SeaweedFS en local
 
-- Statut : proposé (voir question Q11)
+- Statut : accepté (question Q11 validée le 2026-12-26)
 - Date : 2026-12-24
 
 ## Contexte
