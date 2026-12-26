@@ -32,7 +32,14 @@ CMD ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8000"
 
 # ---------------------------------------------------------------- production
 FROM ${PYTHON_IMAGE} AS prod
-RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app
+# Correctifs de sécurité du système ; pip retiré (inutile à l'exécution : l'application
+# tourne dans /opt/venv créé par uv) avec ses dépendances embarquées (urllib3, msgpack…).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip \
+    && rm -rf /usr/local/lib/python3.13/ensurepip \
+    && groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app
 ENV PATH="/opt/venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -41,7 +48,9 @@ WORKDIR /app
 COPY --from=deps-prod /opt/venv /opt/venv
 # Le code appartient à root et reste en lecture seule pour l'utilisateur d'exécution.
 COPY --chown=root:root . .
-RUN python manage.py collectstatic --noinput --settings=config.settings.test \
+# Settings de test au build : aucune connexion n'est ouverte, l'URL n'est qu'un format valide.
+RUN DATABASE_URL=postgres://build:build@localhost:5432/build \
+    python manage.py collectstatic --noinput --settings=config.settings.test \
     && chmod -R a-w /app
 USER app
 EXPOSE 8000

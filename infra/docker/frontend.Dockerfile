@@ -26,6 +26,12 @@ RUN npm run build
 
 # ---------------------------------------------------------------- production
 FROM ${NODE_IMAGE} AS prod
+# Correctifs Alpine ; npm, npx, corepack et yarn retirés (inutiles à l'exécution de
+# `node server.js`, et porteurs de dépendances vulnérables comme tar).
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+              /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+              /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=builder --chown=root:root /app/public ./public
