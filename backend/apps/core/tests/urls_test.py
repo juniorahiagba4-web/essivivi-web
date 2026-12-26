@@ -1,5 +1,7 @@
 """Vues de test exerçant le gestionnaire d'erreurs RFC 9457."""
 
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.http import Http404
 from django.urls import include, path
 from rest_framework import serializers
 from rest_framework.exceptions import Throttled
@@ -33,6 +35,10 @@ class _Vue(APIView):
             raise Throttled(wait=42)
         if cas == "validation":
             _Commande(data={"lignes": [{"quantite": 0}]}).is_valid(raise_exception=True)
+        if cas == "http404":
+            raise Http404
+        if cas == "interdit":
+            raise DjangoPermissionDenied
         if cas == "inattendue":
             raise RuntimeError("secret interne: mot de passe postgres")
         return Response({"ok": True})

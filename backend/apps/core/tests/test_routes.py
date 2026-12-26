@@ -3,8 +3,11 @@
 import pytest
 from django.core.cache import cache
 from django.core.management import call_command
-from django.test import override_settings
+from django.db import connection
+from django.test import RequestFactory, override_settings
 from rest_framework.test import APIClient
+
+from apps.core.views import erreur_500
 
 
 def test_route_inconnue_renvoie_un_probleme_404(api_client: APIClient) -> None:
@@ -57,3 +60,22 @@ def test_admin_uniquement_sur_url_non_devinable(api_client: APIClient) -> None:
     assert api_client.get("/admin/").status_code == 404
     reponse = api_client.get("/gestion-test-8f3a/")
     assert reponse.status_code == 302  # redirection vers la connexion de l'admin
+
+
+@pytest.mark.django_db
+def test_sonde_prete_signale_une_base_indisponible(
+    api_client: APIClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _echec() -> None:
+        raise OSError("base injoignable")
+
+    monkeypatch.setattr(connection, "cursor", _echec)
+    reponse = api_client.get("/api/v1/health/ready")
+    assert reponse.status_code == 503
+    assert "injoignable" not in reponse.content.decode()
+
+
+def test_gestionnaire_500_django_au_format_probleme() -> None:
+    reponse = erreur_500(RequestFactory().get("/quelque-part"))
+    assert reponse.status_code == 500
+    assert reponse["Content-Type"].startswith("application/problem+json")

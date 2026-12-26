@@ -70,3 +70,8 @@ def test_type_media_non_supporte(api_client: APIClient) -> None:
 
 def test_methode_non_autorisee(api_client: APIClient) -> None:
     _verifier_enveloppe(api_client.delete("/test/x"), 405, "METHODE_NON_AUTORISEE")
+
+
+def test_exceptions_django_converties(api_client: APIClient) -> None:
+    _verifier_enveloppe(api_client.get("/test/http404"), 404, "RESSOURCE_INTROUVABLE")
+    _verifier_enveloppe(api_client.get("/test/interdit"), 403, "ACCES_REFUSE")
