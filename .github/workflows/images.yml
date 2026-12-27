@@ -1,8 +1,10 @@
 name: Images
 
 on:
+  # Pas de filtre `paths` : ces checks sont exigés par la règle de `main`,
+  # un filtre les laisserait « en attente » indéfiniment sur les PR qui ne
+  # touchent pas au code (ex. Dependabot docker-compose / actions).
   pull_request:
-    paths: ["backend/**", "frontend/**", "infra/docker/**", ".github/workflows/images.yml"]
   push:
     branches: [main]
 
