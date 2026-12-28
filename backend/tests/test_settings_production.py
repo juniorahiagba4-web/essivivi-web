@@ -17,12 +17,14 @@ BACKEND = Path(__file__).resolve().parent.parent
 
 ENV_VALIDE = {
     "DJANGO_SECRET_KEY": "k" * 64,
+    "JWT_SIGNING_KEY": "j" * 64,
     "DJANGO_ALLOWED_HOSTS": "api.essivivi.tg",
     "DATABASE_URL": "postgres://u:p@db:5432/essivivi",
     "REDIS_URL": "redis://redis:6379/0",
     "CORS_ALLOWED_ORIGINS": "https://gestion.essivivi.tg",
     "CSRF_TRUSTED_ORIGINS": "https://gestion.essivivi.tg",
     "DJANGO_DEBUG": "false",
+    "FRONTEND_URL": "https://gestion.essivivi.tg",
 }
 
 
@@ -41,6 +43,10 @@ def test_configuration_valide_acceptee() -> None:
         ({"DJANGO_ALLOWED_HOSTS": "*"}, "'*'"),
         ({"CORS_ALLOWED_ORIGINS": "http://gestion.essivivi.tg"}, "https://"),
         ({"DJANGO_ADMIN_ENABLED": "true", "DJANGO_ADMIN_URL": "admin/"}, "DJANGO_ADMIN_URL"),
+        ({"JWT_SIGNING_KEY": ""}, "JWT_SIGNING_KEY"),
+        ({"JWT_SIGNING_KEY": "court"}, "JWT_SIGNING_KEY trop faible"),
+        ({"JWT_SIGNING_KEY": "k" * 64}, "distincte"),
+        ({"FRONTEND_URL": "http://gestion.essivivi.tg"}, "FRONTEND_URL"),
     ],
 )
 def test_configuration_dangereuse_refusee(surcharge: dict[str, str], fragment: str) -> None:
