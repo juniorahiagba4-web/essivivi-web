@@ -57,13 +57,22 @@ def test_admin_active_avec_url_aleatoire_acceptee() -> None:
 def test_demarrage_prod_refuse_si_debug_actif() -> None:
     """Chargement réel du module de settings prod dans un processus séparé."""
     env = {k: v for k, v in os.environ.items() if not k.startswith(("DJANGO_", "DATABASE", "CORS"))}
-    env.update({**ENV_VALIDE, "DJANGO_DEBUG": "true", "DJANGO_SETTINGS_MODULE": ""})
+    # Encodage explicite : sous Windows, l'enfant et le parent n'utilisent pas
+    # le même encodage par défaut (cp1252 vs UTF-8) et les accents se corrompent.
+    env.update(
+        {
+            **ENV_VALIDE,
+            "DJANGO_DEBUG": "true",
+            "DJANGO_SETTINGS_MODULE": "",
+            "PYTHONIOENCODING": "utf-8",
+        }
+    )
     resultat = subprocess.run(
         [sys.executable, "-c", "import config.settings.prod"],
         cwd=BACKEND,
         env=env,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=False,
     )
     assert resultat.returncode != 0
