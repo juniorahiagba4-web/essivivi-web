@@ -21,6 +21,8 @@ dependencies = [
     "channels-redis==4.3.0",
     "uvicorn[standard]==0.58.0",
     "whitenoise==6.12.0",
+    "djangorestframework-simplejwt==5.5.1",
+    "django-otp==1.8.1",
 ]
 
 [dependency-groups]
@@ -78,8 +80,23 @@ warn_unreachable = true
 exclude = ["/migrations/"]
 
 [[tool.mypy.overrides]]
-module = ["environ.*", "factory.*", "celery.*", "channels.*", "channels_redis.*"]
+# Bibliothèques sans annotations (ou partielles) : traitées comme Any.
+module = [
+    "environ.*", "celery.*", "channels.*", "channels_redis.*",
+    "django_otp", "django_otp.*", "django_filters", "django_filters.*",
+]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# factory_boy : py.typed partiel (exports implicites, fabriques non typées).
+module = ["factory", "factory.*"]
+implicit_reexport = true
+
+[[tool.mypy.overrides]]
+# Fabriques de test : l'API typée est exposée par des fonctions (factories.py).
+module = ["apps.*.tests.factories"]
+disallow_untyped_calls = false
+disallow_untyped_decorators = false
 
 [tool.django-stubs]
 django_settings_module = "config.settings.test"
