@@ -153,7 +153,7 @@ Verrous : `backend/uv.lock`, `frontend/package-lock.json` (`save-exact`).
 - Code de confirmation : 6 chiffres (`secrets`), haché, 3 essais.
 
 Hypothèses validées : voir `docs/questions-ouvertes.md` (toujours révisables).
-Q14 à Q19 (phase 1), Q21 à Q24 (phase 2) : **à valider** par le porteur du projet.
+Q1 à Q24 sont toutes validées à ce jour (dernière validation : 2026-12-29).
 
 ## Raccourcis autorisés uniquement en `dev`
 

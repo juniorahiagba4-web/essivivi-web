@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, NamedTuple
 
 from django.db import transaction
+from django.db.models import Q
 from django.http import HttpRequest
 from django.utils import timezone
 from rest_framework import status
@@ -290,13 +291,38 @@ def definir_seuil(
     return stock
 
 
+def reevaluer_alertes(
+    *, article: Article | None = None, livreur: LivreurProfile | None = None
+) -> None:
+    """À appeler quand un article ou un livreur est désactivé ou réactivé (Q24)."""
+    stocks = Stock.objects.filter(seuil__isnull=False)
+    if article is not None:
+        stocks = stocks.filter(article_id=article.pk)
+    if livreur is not None:
+        stocks = stocks.filter(emplacement__livreur=livreur)
+    with transaction.atomic():
+        for stock in stocks.select_for_update(of=("self",)).order_by("pk"):
+            _evaluer_alerte(stock)
+
+
+def _reapprovisionnable(stock: Stock) -> bool:
+    """Faux si l'article ou le livreur est désactivé ; relu en base, sous le verrou du solde."""
+    return (
+        Stock.objects.filter(pk=stock.pk, article__actif=True)
+        .filter(
+            Q(emplacement__livreur__isnull=True) | Q(emplacement__livreur__user__is_active=True)
+        )
+        .exists()
+    )
+
+
 def _evaluer_alerte(stock: Stock) -> None:
     """Ouvre ou résout l'alerte d'un solde verrouillé (RG16). Notifications : phase 6."""
     active = Alerte.objects.filter(
         stock=stock, type=TypeAlerte.STOCK_BAS, resolue_le__isnull=True
     ).first()
     seuil = stock.seuil
-    if seuil is not None and stock.libre < seuil:
+    if seuil is not None and stock.libre < seuil and _reapprovisionnable(stock):
         if active is None:
             Alerte.objects.create(
                 stock=stock, libre_au_declenchement=stock.libre, seuil_au_declenchement=seuil

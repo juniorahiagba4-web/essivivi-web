@@ -11,6 +11,7 @@ import pytest
 from django.db import connection
 
 from apps.accounts.tests.factories import GestionnaireFactory
+from apps.catalog.services import modifier_produit
 from apps.catalog.tests.factories import ProduitFactory
 from apps.core.errors import ErreurMetier, StockInsuffisant
 from apps.inventory.models import Alerte, MouvementStock, Stock, TypeMouvement
@@ -142,3 +143,24 @@ def test_double_envoi_simultane_ne_cree_qu_un_mouvement(client_de: Any) -> None:
     assert [r.status_code for r in reponses] == [201] * 4
     assert len({r.json()["id"] for r in reponses}) == 1
     assert solde(article) == (5, 0)
+
+
+def test_desactivation_d_article_et_mouvements_sans_interblocage() -> None:
+    """Modifier un article ne bloque pas les mouvements qui le référencent (clé étrangère)."""
+    article, auteur, lieu = ProduitFactory(), GestionnaireFactory(), magasin()
+    approvisionner(article, 100)
+    definir_seuil(auteur, lieu, article, 100)
+
+    def sortir() -> None:
+        for _ in range(15):
+            enregistrer_mouvement(
+                type_mouvement=T.SORTIE, article=article, quantite=1, auteur=auteur, source=lieu
+            )
+
+    def basculer() -> None:
+        for i in range(15):
+            modifier_produit(auteur, article, {"actif": i % 2 == 1})
+
+    assert _en_parallele([sortir, sortir, basculer]) == [None] * 3
+    assert solde(article) == (70, 0)
+    assert not Alerte.objects.filter(resolue_le__isnull=True).exists()  # finit désactivé

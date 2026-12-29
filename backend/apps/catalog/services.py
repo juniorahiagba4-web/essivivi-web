@@ -14,6 +14,7 @@ from apps.accounts.models import User
 from apps.audit.models import ActionAudit
 from apps.audit.services import journaliser
 from apps.catalog.models import Emballage, Produit
+from apps.inventory.services import reevaluer_alertes
 
 Requete = Request | HttpRequest | None
 
@@ -35,12 +36,15 @@ def modifier_produit(
     auteur: User, produit: Produit, donnees: Mapping[str, Any], requete: Requete = None
 ) -> Produit:
     with transaction.atomic():
-        # Relu sous verrou : une modification simultanée n'est jamais écrasée.
-        actuel = Produit.objects.select_for_update().get(pk=produit.pk)
+        # Relu sous verrou : une modification simultanée n'est jamais écrasée. ``no_key`` laisse
+        # passer les mouvements de stock, dont la clé étrangère pointe vers l'article.
+        actuel = Produit.objects.select_for_update(no_key=True).get(pk=produit.pk)
         champs = _appliquer(actuel, donnees)
         _verifier_consigne(actuel)
         if champs:
             _enregistrer(auteur, actuel, ActionAudit.ARTICLE_MODIFIE, {"champs": champs}, requete)
+        if "actif" in champs:
+            reevaluer_alertes(article=actuel)
     return actuel
 
 
@@ -48,10 +52,12 @@ def modifier_emballage(
     auteur: User, emballage: Emballage, donnees: Mapping[str, Any], requete: Requete = None
 ) -> Emballage:
     with transaction.atomic():
-        actuel = Emballage.objects.select_for_update().get(pk=emballage.pk)
+        actuel = Emballage.objects.select_for_update(no_key=True).get(pk=emballage.pk)
         champs = _appliquer(actuel, donnees)
         if champs:
             _enregistrer(auteur, actuel, ActionAudit.ARTICLE_MODIFIE, {"champs": champs}, requete)
+        if "actif" in champs:
+            reevaluer_alertes(article=actuel)
     return actuel
 
 
