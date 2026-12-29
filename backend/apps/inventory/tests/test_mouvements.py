@@ -245,3 +245,12 @@ def test_article_desactive_n_entre_plus(auteur: User) -> None:
         type_mouvement=T.SORTIE, article=article, quantite=5, auteur=auteur, source=magasin()
     )
     assert Stock.objects.get(article=article).quantite == 0
+
+
+def test_solde_au_dela_de_la_capacite_refuse(auteur: User) -> None:
+    article = ProduitFactory()
+    approvisionner(article, 1)
+    Stock.objects.filter(article=article).update(quantite=2_147_483_647)
+    with pytest.raises(ValidationError):
+        approvisionner(article, 1)
+    assert solde(article) == (2_147_483_647, 0)

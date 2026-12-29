@@ -34,20 +34,25 @@ def creer_emballage(auteur: User, donnees: Mapping[str, Any], requete: Requete =
 def modifier_produit(
     auteur: User, produit: Produit, donnees: Mapping[str, Any], requete: Requete = None
 ) -> Produit:
-    champs = _appliquer(produit, donnees)
-    _verifier_consigne(produit)
-    if champs:
-        _enregistrer(auteur, produit, ActionAudit.ARTICLE_MODIFIE, {"champs": champs}, requete)
-    return produit
+    with transaction.atomic():
+        # Relu sous verrou : une modification simultanée n'est jamais écrasée.
+        actuel = Produit.objects.select_for_update().get(pk=produit.pk)
+        champs = _appliquer(actuel, donnees)
+        _verifier_consigne(actuel)
+        if champs:
+            _enregistrer(auteur, actuel, ActionAudit.ARTICLE_MODIFIE, {"champs": champs}, requete)
+    return actuel
 
 
 def modifier_emballage(
     auteur: User, emballage: Emballage, donnees: Mapping[str, Any], requete: Requete = None
 ) -> Emballage:
-    champs = _appliquer(emballage, donnees)
-    if champs:
-        _enregistrer(auteur, emballage, ActionAudit.ARTICLE_MODIFIE, {"champs": champs}, requete)
-    return emballage
+    with transaction.atomic():
+        actuel = Emballage.objects.select_for_update().get(pk=emballage.pk)
+        champs = _appliquer(actuel, donnees)
+        if champs:
+            _enregistrer(auteur, actuel, ActionAudit.ARTICLE_MODIFIE, {"champs": champs}, requete)
+    return actuel
 
 
 def _appliquer(article: Produit | Emballage, donnees: Mapping[str, Any]) -> list[str]:

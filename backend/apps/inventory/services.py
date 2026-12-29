@@ -34,6 +34,8 @@ from apps.inventory.models import (
 
 Requete = Request | HttpRequest | None
 
+QUANTITE_MAX_SOLDE = 2_147_483_647  # capacité d'un entier PostgreSQL
+
 
 class _Effet(NamedTuple):
     """Sens de variation, à multiplier par la quantité du mouvement."""
@@ -244,6 +246,8 @@ def _appliquer(cote: str, stock: Stock, effet: _Effet, quantite: int) -> dict[st
                 "libre": stock.libre,
             },
         )
+    if quantite_apres > QUANTITE_MAX_SOLDE:
+        raise ValidationError({"quantite": ["Le stock dépasserait la quantité maximale."]})
     stock.quantite, stock.reserve = quantite_apres, reserve_apres
     stock.save(update_fields=["quantite", "reserve"])
     _evaluer_alerte(stock)
