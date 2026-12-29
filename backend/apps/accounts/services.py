@@ -53,6 +53,7 @@ from apps.audit.models import ActionAudit
 from apps.audit.services import journaliser
 from apps.core.errors import CodeErreur, ErreurMetier
 from apps.core.logging import get_logger
+from apps.inventory.services import emplacement_de
 
 logger = get_logger(__name__)
 
@@ -696,7 +697,8 @@ def creer_compte(auteur: User, donnees: DonneesCompte, requete: Requete = None) 
             role=donnees.role,
         )
         if donnees.role == Role.LIVREUR:
-            LivreurProfile.objects.create(user=user, matricule=str(donnees.matricule))
+            profil = LivreurProfile.objects.create(user=user, matricule=str(donnees.matricule))
+            emplacement_de(profil)
         else:
             StaffProfile.objects.create(user=user)
         jeton = _creer_jeton(user, ObjetJeton.ACTIVATION)
