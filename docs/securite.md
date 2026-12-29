@@ -44,7 +44,11 @@ Légende : ✅ couvert et testé · 🟡 partiel · ⏳ phase prévue
 | Notification des événements sensibles (mot de passe modifié, verrouillage) | V2.2.3 | `apps/accounts/emails.py` | `test_changement_journalise_et_notifie`, `test_verrouillage_progressif_apres_5_echecs` | ✅ |
 | Codes et liens jamais dans les journaux Celery | V7.1.1 | `emails._planifier` (`argsrepr`) | revue | ✅ |
 | Permissions par rôle sur chaque vue (comptes, audit) | V4.1, API5 | `apps/accounts/permissions.py` | `test_routes_admin_refusees_aux_autres_roles`, `test_matrice_des_permissions_par_role` | ✅ |
-| Anti-IDOR (comptes) | V4.2.1, API1 | `/me/` sans identifiant, `users/` réservé ADMIN | `test_un_client_ne_lit_que_son_propre_profil` | 🟡 (autres ressources : phases 2–6) |
+| Anti-IDOR (comptes) | V4.2.1, API1 | `/me/` sans identifiant, `users/` réservé ADMIN | `test_un_client_ne_lit_que_son_propre_profil` | 🟡 (autres ressources : phases 3–6) |
+| Permissions et anti-IDOR (catalogue, stock) | V4.1, V4.2.1, API1, API5 | `apps/inventory/selectors.py`, vues `catalog` et `inventory` | `apps/inventory/tests/test_idor.py`, `test_client_et_livreur_ne_*` | ✅ |
+| Mouvements de stock append-only (modèle, queryset, trigger PostgreSQL) | V7.3.3, A08 | `apps/inventory/` (migration `0002`) | `test_rg13_mouvement_immuable_*` | ✅ |
+| Stock cohérent en concurrence (verrous, contraintes) | V11.1.6, A04 | `inventory/services.py` | `tests/test_concurrence_stock.py`, `tests/test_invariants_stock.py` | ✅ |
+| Rejeu de requête sans doublon | V11.1, API6 | `apps/core/idempotence.py` | `test_idempotence.py`, `test_double_envoi_ne_cree_qu_un_mouvement` | ✅ |
 | Assignation de masse interdite (comptes) | V5.1.2, API3 | sérialiseurs à champs explicites, `read_only_fields` | `test_inscription_ignore_les_champs_sensibles_envoyes`, `test_me_champs_sensibles_non_modifiables` | 🟡 (montants : phases 3–5) |
 | Dernier administrateur protégé, actions sur soi-même interdites | V4.1.3 | `services._proteger_dernier_admin`, `_interdire_soi_meme` | `test_le_dernier_administrateur_actif_est_protege`, `test_actions_interdites_sur_son_propre_compte` | ✅ |
 | Minimisation : purge des secrets expirés | V8.3.8 | `apps/accounts/tasks.py` (Celery Beat, quotidien) | `test_purge_des_secrets_expires` | ✅ |

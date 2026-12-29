@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
+from typing import Any
 
 import pytest
 from django.db import connection
@@ -122,3 +123,22 @@ def test_rg16_une_seule_alerte_en_concurrence() -> None:
 
     assert _en_parallele([sortir] * 5) == [None] * 5
     assert Alerte.objects.count() == 1
+
+
+def test_double_envoi_simultane_ne_cree_qu_un_mouvement(client_de: Any) -> None:
+    article, auteur, lieu = ProduitFactory(), GestionnaireFactory(), magasin()
+    corps = {"type": "ENTREE", "article": article.pk, "quantite": 5, "destination": lieu.pk}
+    clients = [client_de(auteur) for _ in range(4)]
+    reponses: list[Any] = []
+
+    def envoyer(api: Any) -> Callable[[], None]:
+        return lambda: reponses.append(
+            api.post(
+                "/api/v1/stock-movements/", corps, format="json", HTTP_IDEMPOTENCY_KEY="saisie-1"
+            )
+        )
+
+    assert _en_parallele([envoyer(api) for api in clients]) == [None] * 4
+    assert [r.status_code for r in reponses] == [201] * 4
+    assert len({r.json()["id"] for r in reponses}) == 1
+    assert solde(article) == (5, 0)

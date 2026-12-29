@@ -25,3 +25,7 @@ appliquée. Statuts : **validée** (par le porteur du projet, révisable),
 | Q17 | Changement de rôle | Seulement entre GESTIONNAIRE et ADMIN (les profils client et livreur portent des données propres) ; jamais sur soi-même ; il reste toujours au moins un ADMIN actif. Pour changer de métier, créer un autre compte. | à valider |
 | Q18 | Statut initial d'un livreur créé | `HORS_SERVICE` jusqu'à sa première prise de service (pas de proposition de livraison avant). | à valider |
 | Q19 | Modification de l'e-mail par l'utilisateur | Non disponible en phase 1 (champ en lecture seule) : nécessite une nouvelle vérification ; à ajouter si besoin. | à valider |
+| Q20 | Chargement d'un livreur : faut-il qu'il confirme la quantité reçue ? | Non : le transfert est **immédiat** ; un écart se règle par une correction. | validée 2026-12-29 |
+| Q21 | Correction manuelle (RG13) des mouvements nés d'une commande (réservation, libération, livraison, vides) | **Refusée** : elle désaccorderait le stock et la commande. Seuls entrée, sortie, transfert et ajustement se corrigent à la main ; à revoir en phase 5. | à valider |
+| Q22 | Livreur ou article désactivé qui a encore du stock | On peut **reprendre** le stock d'un livreur désactivé, pas lui en ajouter ; on peut **écouler** un article désactivé, pas en faire entrer. Une correction reste possible. | à valider |
+| Q23 | RG20 : l'annulation est-elle aussi bloquée quand la part est `PRETE` (retrait) ? | Le texte ne cite que `EN_ROUTE` ; le résumé de CLAUDE.md ajoute `PRETE`. À trancher avant la phase 5. | à valider |

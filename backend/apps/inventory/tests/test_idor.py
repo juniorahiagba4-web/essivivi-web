@@ -12,6 +12,7 @@ from apps.accounts.tests.factories import ClientFactory, GestionnaireFactory, Li
 from apps.catalog.models import Article
 from apps.catalog.tests.factories import ProduitFactory
 from apps.inventory.models import Alerte, Emplacement, MouvementStock, Stock
+from apps.inventory.selectors import alertes_visibles, emplacements_visibles, stocks_visibles
 from apps.inventory.services import definir_seuil, emplacement_de, magasin
 from apps.inventory.tests.factories import approvisionner
 
@@ -111,3 +112,13 @@ def test_anonyme_refuse_partout(api_client: APIClient, livreur: User, article: A
         assert api_client.get(url).status_code == 401, url
     for methode, url, corps in _ecritures(article):
         assert getattr(api_client, methode)(url, corps, format="json").status_code == 401
+
+
+def test_les_lectures_sont_vides_pour_un_client_meme_sans_la_permission(
+    livreur: User,
+) -> None:
+    """Seconde barrière : les sélecteurs filtrent même si une vue oubliait sa permission."""
+    client = ClientFactory()
+    assert Stock.objects.exists()
+    for lecture in (emplacements_visibles, stocks_visibles, alertes_visibles):
+        assert not lecture(client).exists()
