@@ -19,6 +19,7 @@ api_v1: list[URLPattern | URLResolver] = [
     path("", include("apps.core.urls")),
     path("", include("apps.accounts.api.urls")),
     path("", include("apps.audit.api.urls")),
+    path("", include("apps.catalog.api.urls")),
     path("schema/", SpectacularAPIView.as_view(**_docs), name="schema"),
     path("docs/", SpectacularSwaggerView.as_view(url_name="schema", **_docs), name="docs"),
 ]
