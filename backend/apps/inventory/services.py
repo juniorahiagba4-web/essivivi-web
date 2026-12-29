@@ -1,9 +1,56 @@
-"""Logique du stock. Seul module autorisé à écrire ``Stock.quantite`` et ``Stock.reserve``."""
+"""Logique du stock. Seul module autorisé à écrire ``Stock.quantite`` et ``Stock.reserve``.
+
+Chaque mouvement verrouille les soldes concernés (dans l'ordre des clés primaires,
+pour éviter les interblocages), vérifie RG12, puis écrit les soldes et le mouvement
+dans la même transaction.
+"""
 
 from __future__ import annotations
 
-from apps.accounts.models import LivreurProfile
-from apps.inventory.models import Emplacement, TypeEmplacement
+from typing import Any, NamedTuple
+
+from django.db import transaction
+from rest_framework import status
+from rest_framework.exceptions import ValidationError
+
+from apps.accounts.models import LivreurProfile, User
+from apps.catalog.models import Article, TypeArticle
+from apps.core.errors import CodeErreur, ErreurMetier, StockInsuffisant
+from apps.inventory.models import (
+    Emplacement,
+    MouvementStock,
+    Stock,
+    TypeEmplacement,
+    TypeMouvement,
+)
+
+
+class _Effet(NamedTuple):
+    """Sens de variation, à multiplier par la quantité du mouvement."""
+
+    quantite: int
+    reserve: int
+
+
+_RETRAIT = _Effet(-1, 0)
+_AJOUT = _Effet(+1, 0)
+
+_EFFETS_SOURCE: dict[str, _Effet] = {
+    TypeMouvement.SORTIE: _RETRAIT,
+    TypeMouvement.TRANSFERT: _RETRAIT,
+    TypeMouvement.AJUSTEMENT: _RETRAIT,
+    TypeMouvement.CORRECTION: _RETRAIT,
+    TypeMouvement.RESERVATION: _Effet(0, +1),
+    TypeMouvement.LIBERATION: _Effet(0, -1),
+    TypeMouvement.LIVRAISON: _Effet(-1, -1),
+}
+_EFFETS_DESTINATION: dict[str, _Effet] = {
+    TypeMouvement.ENTREE: _AJOUT,
+    TypeMouvement.TRANSFERT: _AJOUT,
+    TypeMouvement.RECUPERATION_VIDES: _AJOUT,
+    TypeMouvement.AJUSTEMENT: _AJOUT,
+    TypeMouvement.CORRECTION: _AJOUT,
+}
 
 
 def magasin() -> Emplacement:
@@ -21,3 +68,147 @@ def emplacement_de(livreur: LivreurProfile) -> Emplacement:
         defaults={"type": TypeEmplacement.LIVREUR, "nom": f"Livreur {livreur.matricule}"},
     )
     return emplacement
+
+
+def enregistrer_mouvement(
+    *,
+    type_mouvement: TypeMouvement,
+    article: Article,
+    quantite: int,
+    auteur: User,
+    source: Emplacement | None = None,
+    destination: Emplacement | None = None,
+    motif: str = "",
+) -> MouvementStock:
+    """Point d'entrée unique de toute variation de stock (RG12, RG14)."""
+    motif = motif.strip()
+    if type_mouvement == TypeMouvement.CORRECTION:
+        raise ValidationError({"type": ["Une correction part du mouvement à corriger."]})
+    if quantite <= 0:
+        raise ValidationError({"quantite": ["La quantité doit être positive."]})
+    _verifier_cotes(type_mouvement, source, destination)
+    if type_mouvement == TypeMouvement.AJUSTEMENT and not motif:
+        raise ValidationError({"motif": ["Le motif est obligatoire pour un ajustement."]})
+    if type_mouvement == TypeMouvement.RECUPERATION_VIDES and article.type != TypeArticle.EMBALLAGE:
+        raise ValidationError({"article": ["Seul un emballage consigné peut être récupéré."]})
+    if type_mouvement == TypeMouvement.ENTREE and not article.actif:
+        raise _interdite("Cet article est désactivé : il ne peut plus entrer en stock.")
+    if destination is not None and _livreur_inactif(destination):
+        raise _interdite("Ce livreur est désactivé : il ne peut plus recevoir de stock.")
+    return _ecrire(
+        type_mouvement=type_mouvement,
+        article=article,
+        quantite=quantite,
+        auteur=auteur,
+        source=source,
+        destination=destination,
+        motif=motif,
+    )
+
+
+def _interdite(detail: str) -> ErreurMetier:
+    return ErreurMetier(
+        detail, code=CodeErreur.OPERATION_INTERDITE, status_http=status.HTTP_409_CONFLICT
+    )
+
+
+def _livreur_inactif(emplacement: Emplacement) -> bool:
+    return emplacement.livreur is not None and not emplacement.livreur.user.is_active
+
+
+def _verifier_cotes(
+    type_mouvement: TypeMouvement, source: Emplacement | None, destination: Emplacement | None
+) -> None:
+    if type_mouvement == TypeMouvement.AJUSTEMENT:
+        if (source is None) == (destination is None):
+            raise ValidationError(
+                {"source": ["Indiquez la source (manque) ou la destination (surplus)."]}
+            )
+        return
+    erreurs: dict[str, list[str]] = {}
+    for champ, lieu, effets in (
+        ("source", source, _EFFETS_SOURCE),
+        ("destination", destination, _EFFETS_DESTINATION),
+    ):
+        if type_mouvement in effets and lieu is None:
+            erreurs[champ] = ["Obligatoire pour ce type de mouvement."]
+        elif type_mouvement not in effets and lieu is not None:
+            erreurs[champ] = ["Interdit pour ce type de mouvement."]
+    if source is not None and source == destination:
+        erreurs["destination"] = ["La destination doit être différente de la source."]
+    if erreurs:
+        raise ValidationError(erreurs)
+
+
+def _verrouiller(article: Article, emplacements: list[Emplacement]) -> dict[int, Stock]:
+    """Crée les soldes manquants puis les verrouille ; à appeler dans une transaction."""
+    Stock.objects.bulk_create(
+        [
+            Stock(emplacement=lieu, article=article)
+            for lieu in sorted(emplacements, key=lambda e: e.pk)
+        ],
+        ignore_conflicts=True,
+    )
+    stocks = (
+        Stock.objects.select_for_update()
+        .filter(article=article, emplacement__in=emplacements)
+        .order_by("pk")
+    )
+    return {stock.emplacement_id: stock for stock in stocks}
+
+
+def _ecrire(
+    *,
+    type_mouvement: TypeMouvement,
+    article: Article,
+    quantite: int,
+    auteur: User,
+    source: Emplacement | None,
+    destination: Emplacement | None,
+    motif: str,
+) -> MouvementStock:
+    with transaction.atomic():
+        stocks = _verrouiller(article, [lieu for lieu in (source, destination) if lieu])
+        soldes: dict[str, Any] = {}
+        for cote, lieu, effets in (
+            ("source", source, _EFFETS_SOURCE),
+            ("destination", destination, _EFFETS_DESTINATION),
+        ):
+            if lieu is not None:
+                stock = stocks[lieu.pk]
+                soldes |= _appliquer(cote, stock, effets[type_mouvement], quantite)
+        return MouvementStock.objects.create(
+            article=article,
+            type=type_mouvement,
+            quantite=quantite,
+            source=source,
+            destination=destination,
+            auteur=auteur,
+            motif=motif,
+            **soldes,
+        )
+
+
+def _appliquer(cote: str, stock: Stock, effet: _Effet, quantite: int) -> dict[str, int]:
+    """Met à jour un solde verrouillé et renvoie ses valeurs avant et après (RG14)."""
+    quantite_avant, reserve_avant = stock.quantite, stock.reserve
+    quantite_apres = quantite_avant + effet.quantite * quantite
+    reserve_apres = reserve_avant + effet.reserve * quantite
+    if not 0 <= reserve_apres <= quantite_apres:
+        raise StockInsuffisant(
+            "Le stock ne couvre pas cette quantité.",
+            extensions={
+                "article": stock.article_id,
+                "emplacement": stock.emplacement_id,
+                "demande": quantite,
+                "libre": stock.libre,
+            },
+        )
+    stock.quantite, stock.reserve = quantite_apres, reserve_apres
+    stock.save(update_fields=["quantite", "reserve"])
+    return {
+        f"{cote}_quantite_avant": quantite_avant,
+        f"{cote}_quantite_apres": quantite_apres,
+        f"{cote}_reserve_avant": reserve_avant,
+        f"{cote}_reserve_apres": reserve_apres,
+    }
