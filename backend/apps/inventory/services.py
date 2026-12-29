@@ -22,6 +22,7 @@ from apps.audit.services import journaliser
 from apps.catalog.models import Article, TypeArticle
 from apps.core.errors import CodeErreur, ErreurMetier, StockInsuffisant
 from apps.inventory.models import (
+    CHOIX_TYPES_MANUELS,
     Alerte,
     Emplacement,
     MouvementStock,
@@ -63,14 +64,7 @@ _EFFETS_DESTINATION: dict[str, _Effet] = {
 
 
 # Corriger à la main un mouvement né d'une commande désaccorderait le stock et la commande.
-TYPES_MANUELS: frozenset[str] = frozenset(
-    {
-        TypeMouvement.ENTREE,
-        TypeMouvement.SORTIE,
-        TypeMouvement.TRANSFERT,
-        TypeMouvement.AJUSTEMENT,
-    }
-)
+TYPES_MANUELS: frozenset[str] = frozenset(valeur for valeur, _ in CHOIX_TYPES_MANUELS)
 
 
 def magasin() -> Emplacement:

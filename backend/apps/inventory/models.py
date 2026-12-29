@@ -91,6 +91,18 @@ class TypeMouvement(models.TextChoices):
     CORRECTION = "CORRECTION", "Correction"
 
 
+# Types saisis à la main ; les autres naissent d'une commande ou d'une correction.
+CHOIX_TYPES_MANUELS = [
+    (t.value, t.label)
+    for t in (
+        TypeMouvement.ENTREE,
+        TypeMouvement.SORTIE,
+        TypeMouvement.TRANSFERT,
+        TypeMouvement.AJUSTEMENT,
+    )
+]
+
+
 class MouvementImmuable(Exception):
     """Tentative de modification ou de suppression d'un mouvement (RG13)."""
 

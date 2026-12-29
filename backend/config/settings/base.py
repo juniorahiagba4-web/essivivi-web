@@ -230,6 +230,11 @@ SPECTACULAR_SETTINGS: dict[str, Any] = {
         "RoleEnum": "apps.accounts.models.Role",
         "RoleCreableEnum": "apps.accounts.models.CHOIX_ROLES_CREABLES",
         "RoleStaffEnum": "apps.accounts.models.CHOIX_ROLES_STAFF",
+        "TypeArticleEnum": "apps.catalog.models.TypeArticle",
+        "TypeEmplacementEnum": "apps.inventory.models.TypeEmplacement",
+        "TypeMouvementEnum": "apps.inventory.models.TypeMouvement",
+        "TypeMouvementManuelEnum": "apps.inventory.models.CHOIX_TYPES_MANUELS",
+        "TypeAlerteEnum": "apps.inventory.models.TypeAlerte",
     },
 }
 
