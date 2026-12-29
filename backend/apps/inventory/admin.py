@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.contrib import admin
 
 from apps.accounts.admin import LectureSeuleAdmin
-from apps.inventory.models import Emplacement, MouvementStock, Stock
+from apps.inventory.models import Alerte, Emplacement, MouvementStock, Stock
 
 
 @admin.register(Emplacement)
@@ -22,3 +22,9 @@ class MouvementStockAdmin(LectureSeuleAdmin):
     list_display = ("horodatage", "type", "article", "quantite", "source", "destination", "auteur")
     list_filter = ("type",)
     date_hierarchy = "horodatage"
+
+
+@admin.register(Alerte)
+class AlerteAdmin(LectureSeuleAdmin):
+    list_display = ("creee_le", "stock", "libre_au_declenchement", "resolue_le")
+    list_select_related = ("stock__article", "stock__emplacement")

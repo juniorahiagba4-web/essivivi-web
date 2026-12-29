@@ -48,6 +48,8 @@ class ActionAudit(StrEnum):
     # Catalogue
     ARTICLE_CREE = "ARTICLE_CREE"
     ARTICLE_MODIFIE = "ARTICLE_MODIFIE"
+    # Stock
+    SEUIL_MODIFIE = "SEUIL_MODIFIE"
 
 
 class JournalImmuable(Exception):

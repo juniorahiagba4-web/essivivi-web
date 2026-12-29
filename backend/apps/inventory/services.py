@@ -10,19 +10,28 @@ from __future__ import annotations
 from typing import Any, NamedTuple
 
 from django.db import transaction
+from django.http import HttpRequest
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
+from rest_framework.request import Request
 
 from apps.accounts.models import LivreurProfile, User
+from apps.audit.models import ActionAudit
+from apps.audit.services import journaliser
 from apps.catalog.models import Article, TypeArticle
 from apps.core.errors import CodeErreur, ErreurMetier, StockInsuffisant
 from apps.inventory.models import (
+    Alerte,
     Emplacement,
     MouvementStock,
     Stock,
+    TypeAlerte,
     TypeEmplacement,
     TypeMouvement,
 )
+
+Requete = Request | HttpRequest | None
 
 
 class _Effet(NamedTuple):
@@ -243,9 +252,57 @@ def _appliquer(cote: str, stock: Stock, effet: _Effet, quantite: int) -> dict[st
         )
     stock.quantite, stock.reserve = quantite_apres, reserve_apres
     stock.save(update_fields=["quantite", "reserve"])
+    _evaluer_alerte(stock)
     return {
         f"{cote}_quantite_avant": quantite_avant,
         f"{cote}_quantite_apres": quantite_apres,
         f"{cote}_reserve_avant": reserve_avant,
         f"{cote}_reserve_apres": reserve_apres,
     }
+
+
+def definir_seuil(
+    auteur: User,
+    emplacement: Emplacement,
+    article: Article,
+    seuil: int | None,
+    requete: Requete = None,
+) -> Stock:
+    """Règle (ou retire, avec ``None``) le seuil d'alerte d'un article dans un emplacement."""
+    with transaction.atomic():
+        stock = _verrouiller(article, [emplacement])[emplacement.pk]
+        avant = stock.seuil
+        if avant != seuil:
+            stock.seuil = seuil
+            stock.save(update_fields=["seuil"])
+            _evaluer_alerte(stock)
+            journaliser(
+                ActionAudit.SEUIL_MODIFIE,
+                auteur=auteur,
+                entite="Stock",
+                entite_id=stock.pk,
+                details={
+                    "article": article.pk,
+                    "emplacement": emplacement.pk,
+                    "avant": avant,
+                    "apres": seuil,
+                },
+                requete=requete,
+            )
+    return stock
+
+
+def _evaluer_alerte(stock: Stock) -> None:
+    """Ouvre ou résout l'alerte d'un solde verrouillé (RG16). Notifications : phase 6."""
+    active = Alerte.objects.filter(
+        stock=stock, type=TypeAlerte.STOCK_BAS, resolue_le__isnull=True
+    ).first()
+    seuil = stock.seuil
+    if seuil is not None and stock.libre < seuil:
+        if active is None:
+            Alerte.objects.create(
+                stock=stock, libre_au_declenchement=stock.libre, seuil_au_declenchement=seuil
+            )
+    elif active is not None:
+        active.resolue_le = timezone.now()
+        active.save(update_fields=["resolue_le"])

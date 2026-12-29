@@ -170,3 +170,32 @@ class MouvementStock(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         raise MouvementImmuable(_MSG_IMMUABLE)
+
+
+class TypeAlerte(models.TextChoices):
+    STOCK_BAS = "STOCK_BAS", "Stock bas"
+
+
+class Alerte(models.Model):
+    """Alerte de stock bas (RG16) ; une seule active à la fois par stock."""
+
+    stock = models.ForeignKey(Stock, on_delete=models.PROTECT, related_name="alertes")
+    type = models.CharField(max_length=16, choices=TypeAlerte.choices, default=TypeAlerte.STOCK_BAS)
+    libre_au_declenchement = models.PositiveIntegerField()
+    seuil_au_declenchement = models.PositiveIntegerField()
+    creee_le = models.DateTimeField(default=timezone.now)
+    resolue_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-creee_le", "-id")
+        verbose_name = "alerte"
+        constraints = (
+            models.UniqueConstraint(
+                fields=("stock", "type"),
+                condition=Q(resolue_le__isnull=True),
+                name="alerte_active_unique",
+            ),
+        )
+
+    def __str__(self) -> str:
+        return f"{self.type} {self.stock.article} @ {self.stock.emplacement}"
