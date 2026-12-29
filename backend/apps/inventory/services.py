@@ -53,6 +53,17 @@ _EFFETS_DESTINATION: dict[str, _Effet] = {
 }
 
 
+# Corriger à la main un mouvement né d'une commande désaccorderait le stock et la commande.
+TYPES_MANUELS: frozenset[str] = frozenset(
+    {
+        TypeMouvement.ENTREE,
+        TypeMouvement.SORTIE,
+        TypeMouvement.TRANSFERT,
+        TypeMouvement.AJUSTEMENT,
+    }
+)
+
+
 def magasin() -> Emplacement:
     """Le magasin unique, créé par migration (recréé si absent, par exemple après le
     vidage d'une base de test transactionnelle)."""
@@ -103,6 +114,27 @@ def enregistrer_mouvement(
         source=source,
         destination=destination,
         motif=motif,
+    )
+
+
+def corriger_mouvement(auteur: User, mouvement: MouvementStock, motif: str) -> MouvementStock:
+    """Annule l'effet d'un mouvement manuel par son inverse (RG13), une seule fois."""
+    motif = motif.strip()
+    if not motif:
+        raise ValidationError({"motif": ["Le motif est obligatoire pour une correction."]})
+    if mouvement.type == TypeMouvement.CORRECTION:
+        raise _interdite("Une correction ne se corrige pas : saisissez un nouveau mouvement.")
+    if mouvement.type not in TYPES_MANUELS:
+        raise _interdite("Ce mouvement vient d'une commande : il ne se corrige pas à la main.")
+    return _ecrire(
+        type_mouvement=TypeMouvement.CORRECTION,
+        article=mouvement.article,
+        quantite=mouvement.quantite,
+        auteur=auteur,
+        source=mouvement.destination,
+        destination=mouvement.source,
+        motif=motif,
+        corrige=mouvement,
     )
 
 
@@ -166,9 +198,13 @@ def _ecrire(
     source: Emplacement | None,
     destination: Emplacement | None,
     motif: str,
+    corrige: MouvementStock | None = None,
 ) -> MouvementStock:
     with transaction.atomic():
         stocks = _verrouiller(article, [lieu for lieu in (source, destination) if lieu])
+        # Vérifié sous verrou : deux corrections simultanées ne passent pas toutes les deux.
+        if corrige is not None and MouvementStock.objects.filter(corrige=corrige).exists():
+            raise _interdite("Ce mouvement a déjà été corrigé.")
         soldes: dict[str, Any] = {}
         for cote, lieu, effets in (
             ("source", source, _EFFETS_SOURCE),
@@ -185,6 +221,7 @@ def _ecrire(
             destination=destination,
             auteur=auteur,
             motif=motif,
+            corrige=corrige,
             **soldes,
         )
 
