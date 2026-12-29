@@ -4,24 +4,23 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import URLPattern, URLResolver, include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from rest_framework.permissions import IsAdminUser
+from rest_framework.authentication import SessionAuthentication
 
+from apps.accounts.permissions import EstAdminVerifieOTP
 from apps.core.permissions import DocumentationActivee
 
-_docs_permissions = [DocumentationActivee, IsAdminUser]
+# Documentation : session de l'admin Django (2FA vérifiée), jamais en production.
+_docs = {
+    "authentication_classes": [SessionAuthentication],
+    "permission_classes": [DocumentationActivee, EstAdminVerifieOTP],
+}
 
 api_v1: list[URLPattern | URLResolver] = [
     path("", include("apps.core.urls")),
-    path(
-        "schema/",
-        SpectacularAPIView.as_view(permission_classes=_docs_permissions),
-        name="schema",
-    ),
-    path(
-        "docs/",
-        SpectacularSwaggerView.as_view(url_name="schema", permission_classes=_docs_permissions),
-        name="docs",
-    ),
+    path("", include("apps.accounts.api.urls")),
+    path("", include("apps.audit.api.urls")),
+    path("schema/", SpectacularAPIView.as_view(**_docs), name="schema"),
+    path("docs/", SpectacularSwaggerView.as_view(url_name="schema", **_docs), name="docs"),
 ]
 
 urlpatterns: list[URLPattern | URLResolver] = [

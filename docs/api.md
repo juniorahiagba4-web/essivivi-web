@@ -45,8 +45,50 @@ Erreur de validation : `code = "VALIDATION"` et
 | `IDEMPOTENCE_CONFLIT` | 422 | `Idempotency-Key` réutilisée avec un autre corps |
 | `STOCK_INSUFFISANT` | 409 | |
 | `REFUS_MAX_ATTEINT` | 409 | RG09 |
+| `IDENTIFIANTS_INVALIDES` | 401 | Message unique : compte inconnu, mauvais mot de passe, compte verrouillé ou inactif |
+| `EMAIL_NON_VERIFIE` | 403 | Mot de passe correct mais adresse non vérifiée (saisir le code reçu) |
+| `CODE_INVALIDE` | 400 | Code (e-mail, TOTP, secours) faux, expiré ou épuisé |
+| `JETON_INVALIDE` | 401 / 400 | Jeton de rafraîchissement ou de challenge (401), lien e-mail (400) invalide ou expiré |
+| `DEUX_FACTEURS_OBLIGATOIRE` | 403 | La 2FA ne peut pas être désactivée pour ce rôle |
+| `DEUX_FACTEURS_DEJA_ACTIVE` | 409 | |
+| `DEUX_FACTEURS_NON_ACTIVE` | 409 | |
+| `OPERATION_INTERDITE` | 409 | Action refusée par une règle de gestion des comptes (soi-même, dernier admin…) |
 
 La liste s'enrichit à chaque phase ; un code n'est jamais renommé.
+
+## Authentification
+
+En-tête `Authorization: Bearer <access>`. Jeton d'accès : 10 min ; jeton de
+rafraîchissement : 7 jours, à usage unique (rotation). Session absolue : 30 jours.
+
+| Route | Rôle |
+|---|---|
+| `POST auth/register/` | Inscription client (réponse 202 identique dans tous les cas) |
+| `POST auth/email/verify/` · `auth/email/resend/` | Code à 6 chiffres (10 min, 5 essais) |
+| `POST auth/login/` | `identifiant` = e-mail ou téléphone ; voir `statut` ci-dessous |
+| `POST auth/login/2fa/` | `jeton_challenge` + code TOTP ou code de secours |
+| `POST auth/2fa/setup/` · `auth/2fa/confirm/` | Activation de la 2FA au premier login du personnel |
+| `POST auth/token/refresh/` | Rotation ; un jeton déjà utilisé révoque toute la session |
+| `POST auth/logout/` | Révoque tous les jetons de l'utilisateur (tous appareils) |
+| `POST auth/password/reset/` · `auth/password/reset/confirm/` | Lien à usage unique (30 min) |
+| `POST auth/activate/` | Lien d'activation d'un compte créé par un admin (72 h) |
+| `GET/PATCH me/` · `POST me/password/` · `me/2fa/*` | Profil et sécurité du compte connecté |
+| `users/` (ADMIN) | Comptes : liste, création (livreur, gestionnaire, admin), rôle, (dés)activation, déverrouillage, réinitialisation 2FA |
+| `GET audit/` (ADMIN) | Journal d'audit (filtres `action`, `auteur`, `entite`, `entite_id`, `depuis`, `jusqua`) |
+
+Réponse de `auth/login/` (et des étapes 2FA) :
+
+```mermaid
+stateDiagram-v2
+    [*] --> CONNECTE: client/livreur sans 2FA
+    [*] --> DEUX_FACTEURS_REQUIS: 2FA active
+    [*] --> DEUX_FACTEURS_A_ACTIVER: personnel sans 2FA
+    DEUX_FACTEURS_REQUIS --> CONNECTE: auth/login/2fa/
+    DEUX_FACTEURS_A_ACTIVER --> CONNECTE: auth/2fa/setup/ puis auth/2fa/confirm/ (+ 10 codes de secours)
+```
+
+`CONNECTE` contient `access` et `refresh` ; les autres statuts, un `jeton_challenge`
+valable 5 minutes et 5 essais.
 
 ## Sondes
 

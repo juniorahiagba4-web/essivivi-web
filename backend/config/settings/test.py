@@ -9,6 +9,7 @@ import os
 os.environ.setdefault(
     "DJANGO_SECRET_KEY", "test-secret-key-not-for-any-real-environment-0123456789"
 )
+os.environ.setdefault("JWT_SIGNING_KEY", "test-jwt-signing-key-not-for-any-real-environment-987")
 # DATABASE_URL : lue dans .env en local, dans l'environnement en CI.
 
 from config.settings.base import *
@@ -31,6 +32,10 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 API_DOCS_ENABLED = True
 DJANGO_ADMIN_ENABLED = True
 DJANGO_ADMIN_URL = "gestion-test-8f3a/"
+
+# Pas de plancher de durée de réponse : les tests resteraient lents sans rien prouver.
+AUTH_DUREE_MINIMALE_S = 0.0
+FRONTEND_URL = "https://front.test"
 
 LOGGING["root"]["level"] = "WARNING"
 

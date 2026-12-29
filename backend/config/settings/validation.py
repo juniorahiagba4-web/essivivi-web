@@ -10,11 +10,13 @@ from collections.abc import Mapping
 
 VARIABLES_CRITIQUES: tuple[str, ...] = (
     "DJANGO_SECRET_KEY",
+    "JWT_SIGNING_KEY",
     "DJANGO_ALLOWED_HOSTS",
     "DATABASE_URL",
     "REDIS_URL",
     "CORS_ALLOWED_ORIGINS",
     "CSRF_TRUSTED_ORIGINS",
+    "FRONTEND_URL",
 )
 
 LONGUEUR_MIN_SECRET = 50
@@ -37,11 +39,16 @@ def valider_environnement_production(env: Mapping[str, str]) -> None:
     if env.get("DJANGO_DEBUG", "").strip().lower() in VALEURS_VRAIES:
         erreurs.append("DJANGO_DEBUG doit être faux en production")
 
-    secret = env.get("DJANGO_SECRET_KEY", "")
-    if secret and (len(secret) < LONGUEUR_MIN_SECRET or secret.startswith(("dev-", "change-me"))):
-        erreurs.append(
-            f"DJANGO_SECRET_KEY trop faible (au moins {LONGUEUR_MIN_SECRET} caractères aléatoires)"
-        )
+    for nom in ("DJANGO_SECRET_KEY", "JWT_SIGNING_KEY"):
+        secret = env.get(nom, "")
+        if secret and (
+            len(secret) < LONGUEUR_MIN_SECRET or secret.startswith(("dev-", "change-me", "test-"))
+        ):
+            erreurs.append(
+                f"{nom} trop faible (au moins {LONGUEUR_MIN_SECRET} caractères aléatoires)"
+            )
+    if env.get("JWT_SIGNING_KEY") and env.get("JWT_SIGNING_KEY") == env.get("DJANGO_SECRET_KEY"):
+        erreurs.append("JWT_SIGNING_KEY doit être distincte de DJANGO_SECRET_KEY")
 
     hotes = env.get("DJANGO_ALLOWED_HOSTS", "")
     if "*" in hotes.split(","):
@@ -51,6 +58,9 @@ def valider_environnement_production(env: Mapping[str, str]) -> None:
         origines = [o.strip() for o in env.get(nom, "").split(",") if o.strip()]
         if any(not o.startswith("https://") for o in origines):
             erreurs.append(f"{nom} n'accepte que des origines https://")
+    front = env.get("FRONTEND_URL", "").strip()
+    if front and not front.startswith("https://"):
+        erreurs.append("FRONTEND_URL doit être en https://")
 
     if env.get("DJANGO_ADMIN_ENABLED", "").strip().lower() in VALEURS_VRAIES:
         chemin = env.get("DJANGO_ADMIN_URL", "").strip("/")

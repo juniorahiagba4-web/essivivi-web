@@ -31,6 +31,15 @@ class CodeErreur(StrEnum):
     IDEMPOTENCE_CONFLIT = "IDEMPOTENCE_CONFLIT"
     STOCK_INSUFFISANT = "STOCK_INSUFFISANT"
     REFUS_MAX_ATTEINT = "REFUS_MAX_ATTEINT"
+    # --- Comptes et authentification ---
+    IDENTIFIANTS_INVALIDES = "IDENTIFIANTS_INVALIDES"
+    EMAIL_NON_VERIFIE = "EMAIL_NON_VERIFIE"
+    CODE_INVALIDE = "CODE_INVALIDE"
+    JETON_INVALIDE = "JETON_INVALIDE"
+    DEUX_FACTEURS_OBLIGATOIRE = "DEUX_FACTEURS_OBLIGATOIRE"
+    DEUX_FACTEURS_DEJA_ACTIVE = "DEUX_FACTEURS_DEJA_ACTIVE"
+    DEUX_FACTEURS_NON_ACTIVE = "DEUX_FACTEURS_NON_ACTIVE"
+    OPERATION_INTERDITE = "OPERATION_INTERDITE"
 
 
 TITRES: dict[CodeErreur, str] = {
@@ -49,6 +58,14 @@ TITRES: dict[CodeErreur, str] = {
     CodeErreur.IDEMPOTENCE_CONFLIT: "Clé d'idempotence déjà utilisée",
     CodeErreur.STOCK_INSUFFISANT: "Stock insuffisant",
     CodeErreur.REFUS_MAX_ATTEINT: "Nombre maximal de refus atteint",
+    CodeErreur.IDENTIFIANTS_INVALIDES: "Identifiants invalides",
+    CodeErreur.EMAIL_NON_VERIFIE: "Adresse e-mail non vérifiée",
+    CodeErreur.CODE_INVALIDE: "Code invalide",
+    CodeErreur.JETON_INVALIDE: "Jeton invalide",
+    CodeErreur.DEUX_FACTEURS_OBLIGATOIRE: "Double authentification obligatoire",
+    CodeErreur.DEUX_FACTEURS_DEJA_ACTIVE: "Double authentification déjà activée",
+    CodeErreur.DEUX_FACTEURS_NON_ACTIVE: "Double authentification non activée",
+    CodeErreur.OPERATION_INTERDITE: "Opération interdite",
 }
 
 

@@ -6,6 +6,7 @@ d'environnement (voir ``.env.example`` à la racine du dépôt).
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +29,8 @@ DEBUG: bool = env.bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS: list[str] = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    # Admin Django avec 2FA obligatoire (remplace django.contrib.admin).
+    "apps.accounts.admin_config.AdminEssiviviConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -40,9 +42,16 @@ INSTALLED_APPS = [
     "django_filters",
     "drf_spectacular",
     "drf_spectacular_sidecar",
+    "rest_framework_simplejwt.token_blacklist",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
     # Projet
     "apps.core",
+    "apps.accounts",
+    "apps.audit",
 ]
+
+AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
     "apps.core.middleware.RequestIDMiddleware",
@@ -54,6 +63,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -115,6 +125,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {"NAME": "apps.accounts.validators.ComplexiteMotDePasseValidator"},
 ]
 
 # --------------------------------------------------------------------------- i18n / temps
@@ -151,7 +162,7 @@ API_DOCS_ENABLED: bool = env.bool("API_DOCS_ENABLED", default=False)
 
 # --------------------------------------------------------------------------- DRF
 REST_FRAMEWORK: dict[str, Any] = {
-    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.authentication.AuthentificationJWT"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
@@ -167,10 +178,40 @@ REST_FRAMEWORK: dict[str, Any] = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": env("THROTTLE_ANON", default="60/min"),
         "user": env("THROTTLE_USER", default="600/min"),
+        # Routes d'authentification : par IP et par compte visé (empreinte de l'identifiant).
+        "auth": env("THROTTLE_AUTH", default="20/min"),
+        "auth_compte": env("THROTTLE_AUTH_COMPTE", default="10/h"),
     },
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
-    "UNAUTHENTICATED_USER": None,
 }
+
+# --------------------------------------------------------------------------- authentification
+SIMPLE_JWT: dict[str, Any] = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=10),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "UPDATE_LAST_LOGIN": False,
+    "ALGORITHM": "HS256",
+    # Clé dédiée, distincte de SECRET_KEY (rotation indépendante).
+    "SIGNING_KEY": env("JWT_SIGNING_KEY"),
+    "ISSUER": "essivivi",
+    "AUDIENCE": "essivivi-api",
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "USER_ID_FIELD": "id",
+    "USER_ID_CLAIM": "user_id",
+}
+# Durée maximale d'une session, rafraîchissements compris (réauthentification ensuite).
+SESSION_DUREE_ABSOLUE = timedelta(days=env.int("SESSION_DUREE_ABSOLUE_JOURS", default=30))
+# Verrouillage progressif : 5 échecs → 1 min, puis doublé à chaque échec, plafonné à 1 h.
+AUTH_SEUIL_VERROUILLAGE = 5
+AUTH_VERROUILLAGE_BASE_S = 60
+AUTH_VERROUILLAGE_MAX_S = 3600
+# Durée minimale des réponses des routes anonymes sensibles (anti-énumération).
+AUTH_DUREE_MINIMALE_S: float = env.float("AUTH_DUREE_MINIMALE_S", default=0.4)
+OTP_TOTP_ISSUER = "ESSIVIVI"
+# URL du front, pour les liens envoyés par e-mail (activation, réinitialisation).
+FRONTEND_URL: str = env("FRONTEND_URL", default="http://localhost:3000")
 
 SPECTACULAR_SETTINGS: dict[str, Any] = {
     "TITLE": "API ESSIVIVI",
@@ -183,6 +224,11 @@ SPECTACULAR_SETTINGS: dict[str, Any] = {
     "SWAGGER_UI_DIST": "SIDECAR",
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
     "REDOC_DIST": "SIDECAR",
+    "ENUM_NAME_OVERRIDES": {
+        "RoleEnum": "apps.accounts.models.Role",
+        "RoleCreableEnum": "apps.accounts.models.CHOIX_ROLES_CREABLES",
+        "RoleStaffEnum": "apps.accounts.models.CHOIX_ROLES_STAFF",
+    },
 }
 
 # --------------------------------------------------------------------------- Celery
@@ -196,7 +242,12 @@ CELERY_TASK_TIME_LIMIT = 300
 CELERY_TASK_SOFT_TIME_LIMIT = 240
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
-CELERY_BEAT_SCHEDULE: dict[str, Any] = {}
+CELERY_BEAT_SCHEDULE: dict[str, Any] = {
+    "purger-secrets-expires": {
+        "task": "apps.accounts.tasks.purger_secrets_expires",
+        "schedule": timedelta(hours=24),
+    },
+}
 
 # --------------------------------------------------------------------------- Channels
 CHANNEL_LAYERS: dict[str, Any] = {
