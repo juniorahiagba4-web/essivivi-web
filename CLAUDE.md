@@ -134,7 +134,7 @@ Verrous : `backend/uv.lock`, `frontend/package-lock.json` (`save-exact`).
   `chore(ci): …`, `docs: …`, `test(dispatch): …`.
 - `main` protégée : PR + CI verte. Jamais de `.env`, secret ou clé commités (gitleaks).
 
-## Règles métier clés (résumé ; texte complet dans le cahier des charges)
+## Règles métier clés (résumé ; texte complet dans `docs/regles-metier.md`)
 
 - **RG03** acceptation si stock libre total couvre chaque ligne (+ paiement confirmé si prépaiement exigé).
 - **RG04** somme des parts actives ≤ quantité commandée, par produit.
