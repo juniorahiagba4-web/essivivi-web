@@ -53,6 +53,7 @@ from apps.audit.models import ActionAudit
 from apps.audit.services import journaliser
 from apps.core.errors import CodeErreur, ErreurMetier
 from apps.core.logging import get_logger
+from apps.inventory.services import emplacement_de, reevaluer_alertes
 
 logger = get_logger(__name__)
 
@@ -696,7 +697,8 @@ def creer_compte(auteur: User, donnees: DonneesCompte, requete: Requete = None) 
             role=donnees.role,
         )
         if donnees.role == Role.LIVREUR:
-            LivreurProfile.objects.create(user=user, matricule=str(donnees.matricule))
+            profil = LivreurProfile.objects.create(user=user, matricule=str(donnees.matricule))
+            emplacement_de(profil)
         else:
             StaffProfile.objects.create(user=user)
         jeton = _creer_jeton(user, ObjetJeton.ACTIVATION)
@@ -790,6 +792,12 @@ def changer_role(auteur: User, cible: User, nouveau_role: str, requete: Requete 
     return cible
 
 
+def _reevaluer_alertes_du_livreur(cible: User) -> None:
+    """Un livreur désactivé n'est plus réapprovisionné : ses alertes de stock sont closes."""
+    if cible.role == Role.LIVREUR:
+        reevaluer_alertes(livreur=cible.profil_livreur)
+
+
 def desactiver_compte(auteur: User, cible: User, requete: Requete = None) -> User:
     _interdire_soi_meme(auteur, cible)
     if cible.role == Role.SYSTEME:
@@ -799,6 +807,7 @@ def desactiver_compte(auteur: User, cible: User, requete: Requete = None) -> Use
         cible.is_active = False
         cible.save(update_fields=["is_active"])
         revoquer_tous_les_jetons(cible)
+        _reevaluer_alertes_du_livreur(cible)
         journaliser(
             ActionAudit.COMPTE_DESACTIVE,
             auteur=auteur,
@@ -815,6 +824,7 @@ def reactiver_compte(auteur: User, cible: User, requete: Requete = None) -> User
     with transaction.atomic():
         cible.is_active = True
         cible.save(update_fields=["is_active"])
+        _reevaluer_alertes_du_livreur(cible)
         journaliser(
             ActionAudit.COMPTE_REACTIVE,
             auteur=auteur,

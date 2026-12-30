@@ -52,7 +52,7 @@ Erreur de validation : `code = "VALIDATION"` et
 | `DEUX_FACTEURS_OBLIGATOIRE` | 403 | La 2FA ne peut pas être désactivée pour ce rôle |
 | `DEUX_FACTEURS_DEJA_ACTIVE` | 409 | |
 | `DEUX_FACTEURS_NON_ACTIVE` | 409 | |
-| `OPERATION_INTERDITE` | 409 | Action refusée par une règle de gestion des comptes (soi-même, dernier admin…) |
+| `OPERATION_INTERDITE` | 409 | Action refusée par une règle de gestion (soi-même, dernier admin, article ou livreur désactivé, mouvement non corrigeable…) |
 
 La liste s'enrichit à chaque phase ; un code n'est jamais renommé.
 
@@ -89,6 +89,26 @@ stateDiagram-v2
 
 `CONNECTE` contient `access` et `refresh` ; les autres statuts, un `jeton_challenge`
 valable 5 minutes et 5 essais.
+
+## Catalogue et stock
+
+| Route | Accès | Rôle |
+|---|---|---|
+| `GET products/` · `packagings/` (filtres `actif`, `recherche`) | tous les comptes | Produits et emballages consignés ; clients et livreurs ne voient que les actifs |
+| `POST` · `PATCH products/{id}/` · `packagings/{id}/` | personnel | Création, modification, désactivation (`actif: false`) ; pas de suppression |
+| `GET locations/` | personnel, livreur (le sien) | Magasin et emplacements des livreurs |
+| `GET stocks/` (filtres `emplacement`, `article`, `sous_seuil`) | personnel, livreur (le sien) | `quantite`, `reserve`, `libre`, `seuil` |
+| `PUT stocks/threshold/` | personnel | Seuil d'alerte par article et emplacement (`null` : aucune alerte) |
+| `GET stock-movements/` (filtres `article`, `emplacement`, `type`, `depuis`, `jusqua`) | personnel | Historique, non modifiable |
+| `POST stock-movements/` | personnel | `ENTREE` (destination), `SORTIE` (source), `TRANSFERT` (les deux), `AJUSTEMENT` (source si manque, destination si surplus ; motif obligatoire) |
+| `POST stock-movements/{id}/correct/` | personnel | Mouvement inverse avec motif, une seule fois ; mouvements manuels uniquement |
+| `GET stock-alerts/` (filtres `active`, `emplacement`) | personnel, livreur (les siennes) | Alertes de stock bas |
+
+**Idempotence** : les deux `POST` sur les mouvements acceptent un en-tête `Idempotency-Key`
+(64 caractères au plus, unique par saisie). Un renvoi avec le même corps rend la première
+réponse sans rien créer ; avec un autre corps, `IDEMPOTENCE_CONFLIT`.
+
+`STOCK_INSUFFISANT` précise `article`, `emplacement`, `demande` et `libre`.
 
 ## Sondes
 

@@ -79,4 +79,21 @@ sequenceDiagram
 `config/settings/` : `base` (commun), `dev` (raccourcis documentés), `test` (rapide,
 sans Redis), `prod` (refuse de démarrer si mal configuré, HTTPS/HSTS).
 
-Le diagramme de domaine est complété au fil des phases 1 à 6.
+## Domaine (complété au fil des phases)
+
+```mermaid
+erDiagram
+  ARTICLE ||--o| PRODUIT : "est"
+  ARTICLE ||--o| EMBALLAGE : "est"
+  EMBALLAGE |o--o{ PRODUIT : "consigne"
+  LIVREUR_PROFILE ||--o| EMPLACEMENT : "a"
+  EMPLACEMENT ||--o{ STOCK : "contient"
+  ARTICLE ||--o{ STOCK : "solde"
+  STOCK ||--o{ ALERTE : "stock bas"
+  ARTICLE ||--o{ MOUVEMENT_STOCK : "concerne"
+  EMPLACEMENT |o--o{ MOUVEMENT_STOCK : "source ou destination"
+  MOUVEMENT_STOCK |o--o| MOUVEMENT_STOCK : "corrige"
+```
+
+Une source ou une destination vide désigne l'extérieur (fournisseur, client). Le solde
+(`Stock`) et le mouvement sont écrits dans la même transaction, sous verrou de ligne.

@@ -8,14 +8,14 @@ Plateforme de distribution de boissons et d'eau d'ESSIVIVI-Sarl (Lomé, Togo).
 Ce dépôt contient l'**API Django** (backend unique du Web et du mobile Flutter
 `essivivi-mobile`) et le **front Next.js** de gestion (rôles `GESTIONNAIRE` et `ADMIN`).
 
-État : **phase 1 (comptes) terminée**. Prochaine : phase 2 (catalogue et stock).
+État : **phase 2 (catalogue et stock) terminée**. Prochaine : phase 3 (commandes).
 
 | Phase | Contenu | État |
 |---|---|---|
 | 0 | Socle, outillage, CI, Docker | ✅ |
 | 1 | Comptes, JWT, 2FA, permissions, audit | ✅ |
-| 2 | Catalogue, stock, mouvements, alertes (RG12–16) | ⏳ |
-| 3 | Commandes, frais, distance (RG01–03, RG07, RG17) | |
+| 2 | Catalogue, stock, mouvements, alertes (RG12–14, RG16) | ✅ |
+| 3 | Commandes, frais, distance (RG01–03, RG07, RG17) | ⏳ |
 | 4 | Répartition, refus, expiration, sanctions (RG04–11) | |
 | 5 | Livraison, retrait, paiements (RG15, RG18–25) | |
 | 6 | Temps réel, notifications | |
@@ -76,6 +76,11 @@ Verrous : `backend/uv.lock`, `frontend/package-lock.json` (`save-exact`).
   fines : valider, appeler le service, sérialiser. Lectures complexes dans `selectors.py`.
 - **Stock** : uniquement via `inventory.services.enregistrer_mouvement()`
   (atomic + `select_for_update` dans l'ordre des PK). Jamais de `Stock.save()` direct.
+  Emplacements : `magasin()`, `emplacement_de(profil_livreur)`. Correction :
+  `corriger_mouvement()` ; seuil : `definir_seuil()`. Lectures filtrées par utilisateur dans
+  `inventory/selectors.py`. Plusieurs articles dans une transaction : les traiter dans
+  l'ordre des PK d'article (interblocages).
+- **Catalogue** : `Produit` et `Emballage` héritent d'`Article` ; le stock référence `Article`.
 - **Statuts** : machines à états explicites (`state.py`), une fonction par transition,
   `TransitionInterdite` sinon. Statut de commande **calculé** par un service unique.
 - **Effets de bord** (notifications, messages système) : `transaction.on_commit()` + Celery.
@@ -88,7 +93,8 @@ Verrous : `backend/uv.lock`, `frontend/package-lock.json` (`save-exact`).
   Le client n'envoie que des identifiants et des quantités ; tout montant est recalculé.
 - **Permissions** : par rôle ET par objet sur chaque vue ; filtrer dans `get_queryset()`.
   Chaque ressource a des tests anti-IDOR (`test_idor.py`).
-- **Idempotence** : `Idempotency-Key` sur les créations venant du mobile.
+- **Idempotence** : `Idempotency-Key` sur les créations venant du mobile et les saisies de
+  stock, via `apps.core.idempotence.executer_idempotent(request, action)`.
 - Nommage : domaine en **français** (modèles, services, codes d'erreur) ; routes d'API en
   anglais (`/api/v1/orders/`), comme spécifié.
 - Logs : `apps.core.logging.get_logger(__name__)` ; ne jamais journaliser de secret ni
@@ -116,7 +122,8 @@ Verrous : `backend/uv.lock`, `frontend/package-lock.json` (`save-exact`).
 - Fabriques : `apps.accounts.tests.factories` (`ClientFactory`, `LivreurFactory`,
   `GestionnaireFactory`, `AdminFactory`, `activer_totp`, `code_totp`). Fixture `client_de(user)`
   = client API authentifié (2FA faite). E-mails : `django_capture_on_commit_callbacks(execute=True)`
-  puis `mail.outbox`. Le cache est vidé entre chaque test.
+  puis `mail.outbox`. Stock : `ProduitFactory`, `EmballageFactory` (`apps.catalog.tests.factories`),
+  `approvisionner`, `emplacement_livreur`, `solde` (`apps.inventory.tests.factories`). Le cache est vidé entre chaque test.
 
 ## Conventions front
 
@@ -134,7 +141,7 @@ Verrous : `backend/uv.lock`, `frontend/package-lock.json` (`save-exact`).
   `chore(ci): …`, `docs: …`, `test(dispatch): …`.
 - `main` protégée : PR + CI verte. Jamais de `.env`, secret ou clé commités (gitleaks).
 
-## Règles métier clés (résumé ; texte complet dans le cahier des charges)
+## Règles métier clés (résumé ; texte complet dans `docs/regles-metier.md`)
 
 - **RG03** acceptation si stock libre total couvre chaque ligne (+ paiement confirmé si prépaiement exigé).
 - **RG04** somme des parts actives ≤ quantité commandée, par produit.
@@ -146,7 +153,7 @@ Verrous : `backend/uv.lock`, `frontend/package-lock.json` (`save-exact`).
 - Code de confirmation : 6 chiffres (`secrets`), haché, 3 essais.
 
 Hypothèses validées : voir `docs/questions-ouvertes.md` (toujours révisables).
-Q14 à Q19 (phase 1) : **à valider** par le porteur du projet.
+Q1 à Q24 sont toutes validées à ce jour (dernière validation : 2026-12-29).
 
 ## Raccourcis autorisés uniquement en `dev`
 
